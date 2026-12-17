@@ -1,0 +1,909 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>太陽系アドベンチャー</title>
+  <style>
+    :root {
+      --bg: #070b20;
+      --panel: rgba(16, 24, 62, .82);
+      --panel-strong: #151d49;
+      --text: #f7f8ff;
+      --muted: #aeb6db;
+      --cyan: #66e1ff;
+      --yellow: #ffd166;
+      --pink: #ff72b6;
+      --green: #67dda2;
+      --purple: #9b8cff;
+      --danger: #ff6b7a;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 15%, rgba(102, 225, 255, .12), transparent 24rem),
+        radial-gradient(circle at 85% 80%, rgba(155, 140, 255, .12), transparent 28rem),
+        var(--bg);
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .55;
+      background-image:
+        radial-gradient(circle, #fff 0 1px, transparent 1.5px),
+        radial-gradient(circle, #9edcff 0 1px, transparent 1.5px);
+      background-position: 0 0, 32px 48px;
+      background-size: 80px 80px, 110px 110px;
+    }
+
+    button { font: inherit; }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 22px 0 40px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 900;
+      letter-spacing: .04em;
+    }
+
+    .brand-mark {
+      width: 46px;
+      height: 46px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #26366f, #11183f);
+      box-shadow: 0 8px 25px rgba(0, 0, 0, .28);
+      font-size: 25px;
+    }
+
+    .stats {
+      display: flex;
+      gap: 10px;
+    }
+
+    .stat {
+      min-width: 92px;
+      padding: 9px 13px;
+      border: 1px solid rgba(255, 255, 255, .09);
+      border-radius: 14px;
+      background: rgba(13, 20, 54, .78);
+      text-align: center;
+    }
+
+    .stat-label {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .stat-value {
+      display: block;
+      margin-top: 2px;
+      font-size: 17px;
+      font-weight: 900;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
+      gap: 18px;
+    }
+
+    .sidebar,
+    .mission,
+    .complete-card {
+      border: 1px solid rgba(255, 255, 255, .09);
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .22);
+    }
+
+    .sidebar {
+      height: fit-content;
+      border-radius: 22px;
+      padding: 16px;
+    }
+
+    .sidebar h2 {
+      margin: 2px 6px 14px;
+      font-size: 14px;
+    }
+
+    .stage-list {
+      display: grid;
+      gap: 7px;
+    }
+
+    .stage-item {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 38px 1fr auto;
+      align-items: center;
+      gap: 9px;
+      min-height: 54px;
+      border: 0;
+      border-radius: 14px;
+      padding: 7px 9px;
+      color: var(--text);
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      transition: .18s ease;
+    }
+
+    .stage-item:hover:not(:disabled) {
+      background: rgba(255, 255, 255, .07);
+      transform: translateX(2px);
+    }
+
+    .stage-item.active {
+      background: linear-gradient(90deg, rgba(102, 225, 255, .17), rgba(155, 140, 255, .12));
+      box-shadow: inset 3px 0 var(--cyan);
+    }
+
+    .stage-item.completed .stage-dot { background: var(--green); }
+    .stage-item:disabled { color: #747dA9; cursor: not-allowed; }
+
+    .stage-dot {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 50%;
+      background: #1b2557;
+      font-size: 20px;
+    }
+
+    .stage-name {
+      display: block;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .stage-status {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .lock { color: #7780a8; }
+
+    .mission {
+      min-height: 620px;
+      border-radius: 26px;
+      overflow: hidden;
+    }
+
+    .mission-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 22px 24px 14px;
+    }
+
+    .eyebrow {
+      color: var(--cyan);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .mission h1 {
+      margin: 5px 0 0;
+      font-size: clamp(24px, 4vw, 38px);
+      line-height: 1.15;
+    }
+
+    .reward {
+      flex: none;
+      border: 1px solid rgba(255, 209, 102, .24);
+      border-radius: 13px;
+      padding: 9px 11px;
+      color: var(--yellow);
+      background: rgba(255, 209, 102, .08);
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .progress-track {
+      height: 6px;
+      margin: 0 24px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .08);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 12.5%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--cyan), var(--purple));
+      transition: width .5s ease;
+    }
+
+    .mission-body {
+      display: grid;
+      grid-template-columns: 38% 62%;
+      min-height: 500px;
+    }
+
+    .planet-panel {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 500px;
+      border-right: 1px solid rgba(255, 255, 255, .07);
+      background:
+        linear-gradient(rgba(255, 255, 255, .025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, .025) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    .orbit {
+      position: absolute;
+      width: 300px;
+      height: 300px;
+      border: 1px solid rgba(102, 225, 255, .13);
+      border-radius: 50%;
+      transform: rotate(-20deg) scaleY(.55);
+    }
+
+    .orbit::after {
+      content: "";
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      left: 28px;
+      top: 44px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 16px var(--cyan);
+      animation: orbit 5s linear infinite;
+      transform-origin: 122px 106px;
+    }
+
+    @keyframes orbit {
+      to { transform: rotate(360deg); }
+    }
+
+    .planet {
+      position: relative;
+      z-index: 2;
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      box-shadow:
+        inset -32px -18px 35px rgba(0, 0, 0, .42),
+        inset 18px 10px 22px rgba(255, 255, 255, .12),
+        0 0 70px rgba(102, 225, 255, .16);
+      animation: float 4s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      50% { transform: translateY(-8px) rotate(2deg); }
+    }
+
+    .planet.rings::after {
+      content: "";
+      position: absolute;
+      width: 260px;
+      height: 72px;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%) rotate(-12deg);
+      border: 14px double rgba(227, 194, 139, .72);
+      border-radius: 50%;
+      box-shadow: 0 0 16px rgba(227, 194, 139, .16);
+    }
+
+    .planet-jupiter {
+      background: repeating-linear-gradient(8deg, #d9b58e 0 18px, #9d674e 19px 32px, #efcbb0 33px 43px);
+    }
+
+    .quiz-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 32px;
+    }
+
+    .quiz-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .quiz-kicker .hearts { color: var(--pink); letter-spacing: 2px; }
+
+    .question {
+      margin: 0 0 22px;
+      font-size: clamp(21px, 3vw, 30px);
+      line-height: 1.45;
+    }
+
+    .facts {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: -10px 0 20px;
+    }
+
+    .fact {
+      border-radius: 999px;
+      padding: 7px 10px;
+      color: #dce1ff;
+      background: rgba(255, 255, 255, .07);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .answers {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .answer {
+      min-height: 66px;
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: 16px;
+      padding: 12px 14px;
+      color: var(--text);
+      background: rgba(255, 255, 255, .055);
+      text-align: left;
+      cursor: pointer;
+      transition: .16s ease;
+    }
+
+    .answer:hover:not(:disabled) {
+      border-color: rgba(102, 225, 255, .48);
+      background: rgba(102, 225, 255, .09);
+      transform: translateY(-2px);
+    }
+
+    .answer.correct {
+      border-color: var(--green);
+      background: rgba(103, 221, 162, .14);
+      color: #ceffe7;
+    }
+
+    .answer.wrong {
+      border-color: var(--danger);
+      background: rgba(255, 107, 122, .13);
+      animation: shake .32s ease;
+    }
+
+    @keyframes shake {
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    .answer-letter {
+      display: inline-grid;
+      width: 28px;
+      height: 28px;
+      margin-right: 8px;
+      place-items: center;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, .08);
+      color: var(--cyan);
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .feedback {
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .feedback-text {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .primary {
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 18px;
+      color: #09102e;
+      background: linear-gradient(135deg, var(--cyan), #99a7ff);
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(102, 225, 255, .14);
+    }
+
+    .primary:disabled {
+      opacity: .35;
+      cursor: not-allowed;
+    }
+
+    .complete-card {
+      position: fixed;
+      z-index: 20;
+      left: 50%;
+      top: 50%;
+      width: min(430px, calc(100% - 32px));
+      transform: translate(-50%, -50%) scale(.92);
+      border-radius: 24px;
+      padding: 28px;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: .25s ease;
+    }
+
+    .complete-card.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .complete-card::backdrop { background: rgba(3, 6, 20, .72); }
+
+    .badge {
+      width: 84px;
+      height: 84px;
+      display: grid;
+      place-items: center;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fff5b0, #ffd166 36%, #c57c25 74%);
+      color: #6b4317;
+      font-size: 42px;
+      box-shadow: 0 0 36px rgba(255, 209, 102, .32);
+    }
+
+    .complete-card h2 { margin: 0 0 8px; font-size: 28px; }
+    .complete-card p { margin: 0 0 20px; color: var(--muted); }
+
+    .overlay {
+      position: fixed;
+      z-index: 19;
+      inset: 0;
+      background: rgba(3, 6, 20, .72);
+      opacity: 0;
+      pointer-events: none;
+      transition: .25s ease;
+    }
+
+    .overlay.show { opacity: 1; pointer-events: auto; }
+
+    .confetti {
+      position: fixed;
+      z-index: 30;
+      width: 9px;
+      height: 14px;
+      top: -20px;
+      pointer-events: none;
+      animation: fall 1.8s linear forwards;
+    }
+
+    @keyframes fall {
+      to { transform: translate(var(--drift), 105vh) rotate(720deg); }
+    }
+
+    @media (max-width: 800px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: relative; }
+      .stage-list {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .stage-item {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        text-align: center;
+        padding: 7px 4px;
+      }
+      .stage-name, .stage-status { display: none; }
+      .mission-body { grid-template-columns: 1fr; }
+      .planet-panel { min-height: 330px; border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+      .orbit { width: 250px; height: 250px; }
+      .planet { width: 150px; height: 150px; }
+      .quiz-panel { min-height: 390px; }
+    }
+
+    @media (max-width: 540px) {
+      .app { width: min(100% - 20px, 1180px); padding-top: 12px; }
+      .topbar { align-items: flex-start; }
+      .brand-name { display: none; }
+      .stats { gap: 6px; }
+      .stat { min-width: 68px; padding: 7px 8px; }
+      .mission-head { padding: 18px 16px 12px; }
+      .progress-track { margin-inline: 16px; }
+      .quiz-panel { padding: 20px 16px; }
+      .answers { grid-template-columns: 1fr; }
+      .answer { min-height: 58px; }
+      .planet-panel { min-height: 300px; }
+      .mission { min-height: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">🚀</div>
+        <div class="brand-name">太陽系アドベンチャー</div>
+      </div>
+      <div class="stats" aria-label="学習ステータス">
+        <div class="stat">
+          <span class="stat-label">レベル</span>
+          <span class="stat-value" id="level">Lv.1</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">EXP</span>
+          <span class="stat-value" id="xp">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">連続正解</span>
+          <span class="stat-value" id="streak">0</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <h2>宇宙航路</h2>
+        <nav class="stage-list" id="stageList" aria-label="惑星ステージ"></nav>
+      </aside>
+
+      <section class="mission" aria-live="polite">
+        <div class="mission-head">
+          <div>
+            <div class="eyebrow" id="stageLabel">ステージ 1</div>
+            <h1 id="stageTitle">太陽系ミッション</h1>
+          </div>
+          <div class="reward" id="reward">クリア報酬 +100 EXP</div>
+        </div>
+        <div class="progress-track" aria-label="宇宙航路の進行状況">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+
+        <div class="mission-body">
+          <div class="planet-panel">
+            <div class="orbit"></div>
+            <div class="planet" id="planetVisual"></div>
+          </div>
+
+          <div class="quiz-panel">
+            <div class="quiz-kicker">
+              <span>観測クイズ</span>
+              <span class="hearts" id="hearts">♥ ♥ ♥</span>
+            </div>
+            <h2 class="question" id="question">この惑星はどれ？</h2>
+            <div class="facts" id="facts"></div>
+            <div class="answers" id="answers"></div>
+            <div class="feedback">
+              <div class="feedback-text" id="feedback">ヒントをもとに正解を選ぼう！</div>
+              <button class="primary" id="nextButton" disabled>次へ</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="overlay" id="overlay"></div>
+  <section class="complete-card" id="completeCard" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
+    <div class="badge" id="badge">★</div>
+    <h2 id="completeTitle">ステージクリア！</h2>
+    <p id="completeText">次の惑星へ進もう。</p>
+    <button class="primary" id="continueButton">次のステージへ</button>
+  </section>
+
+  <script>
+    const stages = [
+      {
+        name: "太陽系への旅", icon: "☀️",
+        title: "太陽系ミッション",
+        question: "太陽系で中心にあり、全惑星をまとめて引き寄せる天体はどれ？",
+        fact: ["中心の天体", "惑星の約99.8%を占める質量"],
+        choices: ["太陽", "月", "木星", "地球"],
+        answer: 0,
+        explanation: "太陽は太陽系の中心にある恒星です。",
+        color: "radial-gradient(circle at 35% 30%, #fff9a8 0 12%, #ffd166 24%, #f39c28 55%, #c45b18 100%)"
+      },
+      {
+        name: "水星", icon: "☿",
+        title: "水星の熱さを調査",
+        question: "太陽に最も近く、公転周期が約88日の惑星はどれ？",
+        fact: ["直径約4,879km", "太陽から最も近い"],
+        choices: ["金星", "火星", "水星", "地球"],
+        answer: 2,
+        explanation: "水星は太陽から最も近い惑星で、一年は約88日です。",
+        color: "radial-gradient(circle at 32% 28%, #d9d1c1, #9b9182 43%, #5d574f 78%, #302e2b)"
+      },
+      {
+        name: "金星", icon: "♀",
+        title: "金星の大気を分析",
+        question: "濃い二酸化炭素の大気で、太陽系で最も高温の惑星はどれ？",
+        fact: ["平均約464℃", "二酸化炭素の大気"],
+        choices: ["金星", "火星", "水星", "土星"],
+        answer: 0,
+        explanation: "金星は温室効果が強く、太陽系で最も高温です。",
+        color: "radial-gradient(circle at 33% 28%, #fff1bb, #dfa85e 42%, #b66c3a 78%, #743924)"
+      },
+      {
+        name: "地球", icon: "🌍",
+        title: "地球の生命を守れ",
+        question: "液体の水と酸素を含む大気があり、生命が知られている惑星はどれ？",
+        fact: ["地球の衛星は月", "表面の約71%は海"],
+        choices: ["火星", "地球", "天王星", "海王星"],
+        answer: 1,
+        explanation: "地球は、現在のところ生命が確認されている唯一の惑星です。",
+        color: "radial-gradient(circle at 35% 30%, #81dcff 0 18%, #2f86a9 28%, #53aa67 32% 42%, #1e6d57 55%, #183b62)"
+      },
+      {
+        name: "火星", icon: "♂",
+        title: "火星のロボット基地",
+        question: "「赤い惑星」と呼ばれ、酸化鉄で表面が赤く見える惑星はどれ？",
+        fact: ["名前は火星", "オリュンポス山がある"],
+        choices: ["木星", "火星", "金星", "水星"],
+        answer: 1,
+        explanation: "火星の表面には酸化鉄が多く、赤く見えます。",
+        color: "radial-gradient(circle at 32% 28%, #ffb18a 0 12%, #c86e45 38%, #8c3e2c 72%, #502419)"
+      },
+      {
+        name: "木星", icon: "♃",
+        title: "木星の嵐を観測",
+        question: "太陽系最大で、大きな赤斑が有名な惑星はどれ？",
+        fact: ["巨大ガス惑星", "惑星の中で最大"],
+        choices: ["土星", "木星", "天王星", "海王星"],
+        answer: 1,
+        explanation: "木星は太陽系で最大の惑星で、長寿命の嵐「大赤斑」を持ちます。",
+        color: "repeating-linear-gradient(8deg, #d9b58e 0 18px, #9d674e 19px 32px, #efcbb0 33px 43px)"
+      },
+      {
+        name: "土星", icon: "♄",
+        title: "土星のリングを発見",
+        question: "氷や岩のリングが美しく見える、密度が小さいガス惑星はどれ？",
+        fact: ["リングは氷や岩", "気体・液体の主成分"],
+        choices: ["天王星", "海王星", "土星", "木星"],
+        answer: 2,
+        explanation: "土星のリングは氷や岩の粒でできています。",
+        color: "radial-gradient(circle at 32% 28%, #fff0bd, #d6b979 45%, #9c824d 78%, #67583a)"
+      },
+      {
+        name: "天王星", icon: "♅",
+        title: "天王星の横寝びっくり",
+        question: "自転軸が横に傾いて、横を向いて自転している氷惑星はどれ？",
+        fact: ["自転軸の傾き約98°", "青緑色"],
+        choices: ["海王星", "天王星", "土星", "火星"],
+        answer: 1,
+        explanation: "天王星は自転軸が約98度傾いているので横寝のように見えます。",
+        color: "radial-gradient(circle at 32% 28%, #c9fbff, #72cfd5 45%, #3695a8 78%, #237184)"
+      },
+      {
+        name: "海王星", icon: "♆",
+        title: "海王星の最終ミッション",
+        question: "太陽から最も遠く、強い青色と強い風で知られる惑星はどれ？",
+        fact: ["太陽から約45億km", "最大風速は約2,000km/h"],
+        choices: ["天王星", "海王星", "木星", "土星"],
+        answer: 1,
+        explanation: "海王星は太陽から最も遠い惑星で、強い風が吹きます。",
+        color: "radial-gradient(circle at 32% 28%, #82baff, #316ed1 45%, #1e4a9a 78%, #122c63)"
+      }
+    ];
+
+    let current = 0;
+    let xp = 0;
+    let streak = 0;
+    let lives = 3;
+    let unlocked = 1;
+    let answered = false;
+    const completed = new Set();
+
+    const elements = {
+      stageList: document.getElementById("stageList"),
+      stageLabel: document.getElementById("stageLabel"),
+      stageTitle: document.getElementById("stageTitle"),
+      reward: document.getElementById("reward"),
+      progressFill: document.getElementById("progressFill"),
+      planet: document.getElementById("planetVisual"),
+      question: document.getElementById("question"),
+      facts: document.getElementById("facts"),
+      answers: document.getElementById("answers"),
+      feedback: document.getElementById("feedback"),
+      hearts: document.getElementById("hearts"),
+      next: document.getElementById("nextButton"),
+      xp: document.getElementById("xp"),
+      streak: document.getElementById("streak"),
+      level: document.getElementById("level"),
+      overlay: document.getElementById("overlay"),
+      card: document.getElementById("completeCard"),
+      completeTitle: document.getElementById("completeTitle"),
+      completeText: document.getElementById("completeText"),
+      badge: document.getElementById("badge"),
+      continueButton: document.getElementById("continueButton")
+    };
+
+    function renderStages() {
+      elements.stageList.innerHTML = "";
+      stages.forEach((stage, index) => {
+        const button = document.createElement("button");
+        button.className = "stage-item";
+        if (index === current) button.classList.add("active");
+        if (completed.has(index)) button.classList.add("completed");
+        button.disabled = index >= unlocked;
+
+        const status = index >= unlocked ? "ロック中" : completed.has(index) ? "クリア済み" : "挑戦可能";
+        button.innerHTML = `
+          <span class="stage-dot">${index >= unlocked ? "🔒" : stage.icon}</span>
+          <span>
+            <span class="stage-name">${stage.name}</span>
+            <span class="stage-status">${status}</span>
+          </span>
+          <span>${completed.has(index) ? "✓" : index >= unlocked ? "" : "›"}</span>
+        `;
+        button.addEventListener("click", () => selectStage(index));
+        elements.stageList.appendChild(button);
+      });
+    }
+
+    function selectStage(index) {
+      if (index >= unlocked) return;
+      current = index;
+      answered = false;
+      lives = 3;
+      renderStage();
+    }
+
+    function renderStage() {
+      const stage = stages[current];
+      elements.stageLabel.textContent = `ステージ ${current + 1} / ${stages.length}`;
+      elements.stageTitle.textContent = stage.title;
+      elements.reward.textContent = `クリア報酬 +${100 + current * 20} EXP`;
+      elements.progressFill.style.width = `${((current + (completed.has(current) ? 1 : 0)) / stages.length) * 100}%`;
+      elements.planet.style.background = stage.color;
+      elements.planet.className = "planet";
+      if (stage.name === "土星") elements.planet.classList.add("rings");
+      if (stage.name === "太陽系への旅") elements.planet.className = "planet";
+      elements.question.textContent = stage.question;
+      elements.feedback.textContent = "ヒントをもとに正解を選ぼう！";
+      elements.next.disabled = true;
+      elements.hearts.textContent = "♥ ".repeat(lives).trim();
+      elements.facts.innerHTML = stage.fact.map(item => `<span class="fact">${item}</span>`).join("");
+
+      elements.answers.innerHTML = "";
+      stage.choices.forEach((choice, index) => {
+        const button = document.createElement("button");
+        button.className = "answer";
+        button.innerHTML = `<span class="answer-letter">${["A", "B", "C", "D"][index]}</span>${choice}`;
+        button.addEventListener("click", () => answer(index));
+        elements.answers.appendChild(button);
+      });
+
+      renderStages();
+    }
+
+    function answer(index) {
+      if (answered) return;
+      const stage = stages[current];
+      const buttons = [...elements.answers.children];
+
+      if (index === stage.answer) {
+        answered = true;
+        streak++;
+        const earned = 100 + current * 20 + Math.max(0, streak - 1) * 10;
+        xp += earned;
+        completed.add(current);
+        if (unlocked < stages.length) unlocked = Math.max(unlocked, current + 2);
+
+        buttons[index].classList.add("correct");
+        buttons.forEach(button => button.disabled = true);
+        elements.feedback.textContent = `正解！ ${stage.explanation} +${earned} EXP`;
+        elements.next.disabled = false;
+        updateStats();
+        renderStages();
+        setTimeout(() => showComplete(earned), 420);
+      } else {
+        streak = 0;
+        lives = Math.max(0, lives - 1);
+        buttons[index].classList.add("wrong");
+        elements.hearts.textContent = lives ? "♥ ".repeat(lives).trim() : "もう一度！";
+        elements.feedback.textContent = lives ? "惜しい！ヒントを見直してもう一度。" : "もう一度チャレンジ！正解は選べるはず。";
+        updateStats();
+
+        setTimeout(() => {
+          buttons[index].classList.remove("wrong");
+          if (!lives) lives = 3;
+          elements.hearts.textContent = "♥ ".repeat(lives).trim();
+        }, 700);
+      }
+    }
+
+    function updateStats() {
+      elements.xp.textContent = xp;
+      elements.streak.textContent = streak;
+      elements.level.textContent = `Lv.${Math.floor(xp / 300) + 1}`;
+    }
+
+    function showComplete(earned) {
+      const stage = stages[current];
+      elements.completeTitle.textContent = current === stages.length - 1 ? "太陽系マスター！" : "ステージクリア！";
+      elements.completeText.textContent = `${stage.name}のミッション成功！ ${earned} EXPを獲得しました。`;
+      elements.badge.textContent = current === stages.length - 1 ? "🏆" : stage.icon;
+      elements.continueButton.textContent = current === stages.length - 1 ? "最初から見る" : "次のステージへ";
+      elements.overlay.classList.add("show");
+      elements.card.classList.add("show");
+      makeConfetti();
+    }
+
+    function closeComplete() {
+      elements.overlay.classList.remove("show");
+      elements.card.classList.remove("show");
+      if (current < stages.length - 1) {
+        selectStage(current + 1);
+      } else {
+        selectStage(0);
+      }
+    }
+
+    function makeConfetti() {
+      const colors = ["#66e1ff", "#ffd166", "#ff72b6", "#67dda2", "#9b8cff"];
+      for (let i = 0; i < 55; i++) {
+        const piece = document.createElement("div");
+        piece.className = "confetti";
+        piece.style.left = `${Math.random() * 100}vw`;
+        piece.style.background = colors[i % colors.length];
+        piece.style.setProperty("--drift", `${(Math.random() - .5) * 260}px`);
+        piece.style.animationDelay = `${Math.random() * .45}s`;
+        piece.style.animationDuration = `${1.2 + Math.random() * 1}s`;
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 2600);
+      }
+    }
+
+    elements.next.addEventListener("click", () => {
+      if (!answered) return;
+      closeComplete();
+    });
+
+    elements.continueButton.addEventListener("click", closeComplete);
+    elements.overlay.addEventListener("click", closeComplete);
+
+    renderStage();
+  </script>
+</body>
+</html>
