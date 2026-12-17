@@ -364,6 +364,76 @@
       margin: -10px 0 20px;
     }
 
+    .mode-switch {
+      display: flex;
+      gap: 8px;
+      margin: 0 0 14px;
+    }
+
+    .mode-button {
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: 999px;
+      padding: 8px 13px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, .04);
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .mode-button.active {
+      border-color: rgba(102, 225, 255, .48);
+      color: var(--cyan);
+      background: rgba(102, 225, 255, .1);
+    }
+
+    .shooter[hidden], .answers[hidden] { display: none; }
+
+    .shooter {
+      overflow: hidden;
+      border: 1px solid rgba(102, 225, 255, .2);
+      border-radius: 16px;
+      background: #080e2a;
+    }
+
+    .shooter canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 2 / 1;
+      touch-action: none;
+    }
+
+    .shooter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 10px;
+      border-top: 1px solid rgba(255, 255, 255, .08);
+    }
+
+    .shooter-hint {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .game-controls {
+      display: flex;
+      gap: 6px;
+    }
+
+    .game-control {
+      min-width: 42px;
+      min-height: 38px;
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 10px;
+      color: var(--text);
+      background: rgba(255, 255, 255, .08);
+      font-weight: 900;
+      touch-action: none;
+      cursor: pointer;
+    }
+
     .fact {
       border-radius: 999px;
       padding: 7px 10px;
@@ -608,12 +678,27 @@
 
           <div class="quiz-panel">
             <div class="quiz-kicker">
-              <span>観測クイズ</span>
+              <span id="activityLabel">観測クイズ</span>
               <span class="hearts" id="hearts">♥ ♥ ♥</span>
             </div>
             <h2 class="question" id="question">この惑星はどれ？</h2>
             <div class="facts" id="facts"></div>
+            <div class="mode-switch" role="group" aria-label="問題の遊び方">
+              <button class="mode-button active" id="quizModeButton" type="button" aria-pressed="true">🧠 クイズ</button>
+              <button class="mode-button" id="shooterModeButton" type="button" aria-pressed="false">🚀 シューティング</button>
+            </div>
             <div class="answers" id="answers"></div>
+            <div class="shooter" id="shooter" hidden>
+              <canvas id="gameCanvas" width="640" height="320" aria-label="左右に移動して、正解の宇宙岩を撃とう" tabindex="0"></canvas>
+              <div class="shooter-bar">
+                <span class="shooter-hint" id="gameHint">← → または A / D で移動、Spaceで発射</span>
+                <div class="game-controls" aria-label="タッチ操作">
+                  <button class="game-control" id="leftControl" type="button" aria-label="左へ移動">◀</button>
+                  <button class="game-control" id="fireControl" type="button" aria-label="発射">発射</button>
+                  <button class="game-control" id="rightControl" type="button" aria-label="右へ移動">▶</button>
+                </div>
+              </div>
+            </div>
             <div class="feedback">
               <div class="feedback-text" id="feedback">ヒントをもとに正解を選ぼう！</div>
               <button class="primary" id="nextButton" disabled>次へ</button>
@@ -781,6 +866,11 @@
     let answered = false;
     let questionIndex = 0;
     let stageCorrect = 0;
+    let currentMode = "quiz";
+    let gameFrame = 0;
+    let gameLastTime = 0;
+    let game = null;
+    const gameKeys = { left: false, right: false };
     const completed = new Set();
 
     const elements = {
@@ -790,9 +880,18 @@
       reward: document.getElementById("reward"),
       progressFill: document.getElementById("progressFill"),
       planet: document.getElementById("planetVisual"),
+      activityLabel: document.getElementById("activityLabel"),
       question: document.getElementById("question"),
       facts: document.getElementById("facts"),
       answers: document.getElementById("answers"),
+      shooter: document.getElementById("shooter"),
+      canvas: document.getElementById("gameCanvas"),
+      gameHint: document.getElementById("gameHint"),
+      quizMode: document.getElementById("quizModeButton"),
+      shooterMode: document.getElementById("shooterModeButton"),
+      leftControl: document.getElementById("leftControl"),
+      rightControl: document.getElementById("rightControl"),
+      fireControl: document.getElementById("fireControl"),
       feedback: document.getElementById("feedback"),
       hearts: document.getElementById("hearts"),
       next: document.getElementById("nextButton"),
@@ -830,11 +929,13 @@
     }
 
     function selectStage(index) {
+      stopShooter();
       current = index;
       answered = false;
       lives = 3;
       questionIndex = 0;
       stageCorrect = 0;
+      currentMode = "quiz";
       renderStage();
     }
 
@@ -852,10 +953,12 @@
       if (stage.name === "太陽系への旅") elements.planet.className = "planet";
       elements.question.textContent = quiz.question;
       elements.feedback.textContent = "ヒントをもとに正解を選ぼう！";
+      elements.gameHint.textContent = "← → または A / D で移動、Spaceで発射。正解の宇宙岩をねらおう！";
       elements.next.disabled = true;
       elements.next.textContent = "次の問題";
       elements.hearts.textContent = "♥ ".repeat(lives).trim();
       elements.facts.innerHTML = quiz.fact.map(item => `<span class="fact">${item}</span>`).join("");
+      game = createGame(quiz);
 
       elements.answers.innerHTML = "";
       quiz.choices.forEach((choice, index) => {
@@ -867,6 +970,161 @@
       });
 
       renderStages();
+      updateMode();
+    }
+
+    function updateMode() {
+      const isShooter = currentMode === "shooter";
+      elements.answers.hidden = isShooter;
+      elements.shooter.hidden = !isShooter;
+      elements.activityLabel.textContent = isShooter ? "宇宙シューティング" : "観測クイズ";
+      elements.quizMode.classList.toggle("active", !isShooter);
+      elements.shooterMode.classList.toggle("active", isShooter);
+      elements.quizMode.setAttribute("aria-pressed", String(!isShooter));
+      elements.shooterMode.setAttribute("aria-pressed", String(isShooter));
+      if (isShooter && !answered) {
+        startShooter();
+        elements.canvas.focus({ preventScroll: true });
+      } else {
+        stopShooter();
+      }
+    }
+
+    function createGame(quiz) {
+      const options = quiz.choices.map((label, answerIndex) => ({
+        label,
+        answerIndex,
+        x: 90 + answerIndex * 153,
+        y: answerIndex % 2 ? 105 : 78,
+        speed: (answerIndex % 2 ? -1 : 1) * (38 + answerIndex * 9),
+        flash: 0
+      }));
+      return { shipX: 320, bullets: [], options, elapsed: 0, lastShot: 0 };
+    }
+
+    function startShooter() {
+      if (gameFrame || answered) return;
+      gameLastTime = 0;
+      gameFrame = requestAnimationFrame(updateShooter);
+    }
+
+    function stopShooter() {
+      if (gameFrame) cancelAnimationFrame(gameFrame);
+      gameFrame = 0;
+      gameKeys.left = false;
+      gameKeys.right = false;
+    }
+
+    function fireShot() {
+      if (!game || answered) return;
+      const now = performance.now();
+      if (now - game.lastShot < 260) return;
+      game.lastShot = now;
+      game.bullets.push({ x: game.shipX, y: 272 });
+    }
+
+    function updateShooter(time) {
+      if (currentMode !== "shooter" || answered || !game) {
+        gameFrame = 0;
+        return;
+      }
+      const canvas = elements.canvas;
+      const context = canvas.getContext("2d");
+      const dt = gameLastTime ? Math.min((time - gameLastTime) / 1000, .04) : 0;
+      gameLastTime = time;
+      game.elapsed += dt;
+      if (gameKeys.left) game.shipX -= 260 * dt;
+      if (gameKeys.right) game.shipX += 260 * dt;
+      game.shipX = Math.max(28, Math.min(canvas.width - 28, game.shipX));
+
+      game.options.forEach(target => {
+        target.x += target.speed * dt;
+        if (target.x < 75 || target.x > canvas.width - 75) target.speed *= -1;
+        target.flash = Math.max(0, target.flash - dt);
+      });
+
+      game.bullets = game.bullets.filter(bullet => bullet.y > 0);
+      game.bullets.forEach(bullet => bullet.y -= 430 * dt);
+      for (const bullet of game.bullets) {
+        const hit = game.options.find(target =>
+          Math.abs(target.x - bullet.x) < 62 && Math.abs(target.y - bullet.y) < 29
+        );
+        if (hit) {
+          bullet.y = -10;
+          if (hit.answerIndex === stages[current].questions[questionIndex].answer) {
+            elements.gameHint.textContent = "命中！ナイスショット！";
+            answer(hit.answerIndex);
+            break;
+          }
+          hit.flash = .3;
+          answer(hit.answerIndex);
+          elements.gameHint.textContent = "その天体は味方みたい！正解の宇宙岩をねらおう。";
+        }
+      }
+
+      drawShooter(context, canvas);
+      gameFrame = requestAnimationFrame(updateShooter);
+    }
+
+    function drawShooter(context, canvas) {
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = "#080e2a";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < 34; i++) {
+        const x = (i * 193 + 37) % canvas.width;
+        const y = (i * 71 + 23) % 270;
+        context.globalAlpha = .35 + (i % 3) * .2;
+        context.fillStyle = "#dce8ff";
+        context.fillRect(x, y, 2, 2);
+      }
+      context.globalAlpha = 1;
+
+      game.options.forEach(target => {
+        context.save();
+        context.translate(target.x, target.y + Math.sin(game.elapsed * 2 + target.answerIndex) * 5);
+        context.fillStyle = target.flash ? "#ff7284" : "#59648e";
+        context.strokeStyle = target.flash ? "#ffb3bb" : "#aebfff";
+        context.lineWidth = 2;
+        context.beginPath();
+        context.moveTo(-54, -17);
+        context.lineTo(-42, -27);
+        context.lineTo(39, -25);
+        context.lineTo(54, -11);
+        context.lineTo(50, 17);
+        context.lineTo(34, 26);
+        context.lineTo(-42, 23);
+        context.lineTo(-55, 9);
+        context.closePath();
+        context.fill();
+        context.stroke();
+        context.fillStyle = "#fff";
+        context.font = "bold 13px sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(target.label, 0, 0, 96);
+        context.restore();
+      });
+
+      context.fillStyle = "#66e1ff";
+      game.bullets.forEach(bullet => {
+        context.shadowColor = "#66e1ff";
+        context.shadowBlur = 12;
+        context.fillRect(bullet.x - 2, bullet.y - 9, 4, 17);
+      });
+      context.shadowBlur = 0;
+
+      const x = game.shipX;
+      context.fillStyle = "#ffd166";
+      context.beginPath();
+      context.moveTo(x, 268);
+      context.lineTo(x - 19, 300);
+      context.lineTo(x, 292);
+      context.lineTo(x + 19, 300);
+      context.closePath();
+      context.fill();
+      context.fillStyle = "#66e1ff";
+      context.fillRect(x - 3, 298, 6, 12 + Math.sin(game.elapsed * 24) * 4);
     }
 
     function answer(index) {
@@ -964,6 +1222,45 @@
 
     elements.continueButton.addEventListener("click", closeComplete);
     elements.overlay.addEventListener("click", closeComplete);
+    elements.quizMode.addEventListener("click", () => {
+      currentMode = "quiz";
+      updateMode();
+    });
+    elements.shooterMode.addEventListener("click", () => {
+      currentMode = "shooter";
+      updateMode();
+    });
+    elements.fireControl.addEventListener("click", fireShot);
+
+    document.addEventListener("keydown", event => {
+      if (currentMode !== "shooter" || answered) return;
+      if (["ArrowLeft", "ArrowRight", " ", "a", "A", "d", "D"].includes(event.key)) {
+        event.preventDefault();
+      }
+      if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") gameKeys.left = true;
+      if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") gameKeys.right = true;
+      if (event.code === "Space" && !event.repeat) fireShot();
+    });
+
+    document.addEventListener("keyup", event => {
+      if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") gameKeys.left = false;
+      if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") gameKeys.right = false;
+    });
+
+    function bindMoveControl(button, direction) {
+      button.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        gameKeys[direction] = true;
+        button.setPointerCapture(event.pointerId);
+      });
+      const release = () => { gameKeys[direction] = false; };
+      button.addEventListener("pointerup", release);
+      button.addEventListener("pointercancel", release);
+      button.addEventListener("lostpointercapture", release);
+    }
+
+    bindMoveControl(elements.leftControl, "left");
+    bindMoveControl(elements.rightControl, "right");
 
     renderStage();
   </script>
