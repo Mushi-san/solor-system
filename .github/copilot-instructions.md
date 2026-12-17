@@ -1,5 +1,7 @@
 # Repository Overview
 
+説明は日本語で表示する。
+
 This is a static GitHub Pages repository. It currently contains only the README and a GitHub Actions deployment workflow; it has no application framework, package manifest, build step, or test suite.
 
 # Build, Test, and Lint
